@@ -5,7 +5,7 @@ import Tabs from './TabNav.vue'
 import StatsData from './StatsData.vue'
 import SettingsFields from './SettingsFields.vue'
 import DaySearch from './DaySearch.vue'
-import { initOldData } from '../composables/useSmokeData'
+// import { initOldData } from '../composables/useSmokeData'
 
 const tab = ref('home')
 const tabsArr = [
@@ -13,6 +13,36 @@ const tabsArr = [
   { name: 'Попередні дні', value: 'daysearch' },
   { name: 'Статистика', value: 'stats' },
 ]
+
+const dayVocablurary = {
+  0: 'Нд.',
+  1: 'Пн.',
+  2: 'Вт.',
+  3: 'Ср.',
+  4: 'Чт.',
+  5: 'Пт.',
+  6: 'Сб.',
+}
+
+function getSmokeInMinutes(item) {
+  let [hours, minutes] = item.time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function getIntervals(acc, item, index, arr) {
+  if (arr.length === 1) return []
+  if (arr[index + 1] !== undefined) {
+    acc.push(Number(arr[index + 1]) - Number(item))
+  }
+  return acc
+}
+
+function formatIntervalToTime(interval) {
+  if (!isFinite(interval)) return 'Н/Д'
+  let hour = String(Math.floor(interval / 60)).padStart(2, '0')
+  let minute = String(interval % 60).padStart(2, '0')
+  return `${hour}:${minute}`
+}
 
 const settings = ref(
   JSON.parse(localStorage.getItem('settings')) || {
@@ -63,6 +93,34 @@ const today = ref(new Date())
 
 const data = reactive(getData(dataKey))
 
+const smokedPerDay = computed(() =>
+  Object.entries(data)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, list]) => {
+      let smokedArr = list.filter((item) => item.isChecked)
+      let minutesArray = smokedArr.map(getSmokeInMinutes)
+      let smoked = smokedArr.length
+      let intervals = minutesArray.reduce(getIntervals, [])
+      let formatedInterval = intervals.map(formatIntervalToTime)
+      let maxInterval = formatIntervalToTime(Math.max(...intervals))
+      let minInterval = formatIntervalToTime(Math.min(...intervals))
+      let middleDayInterval = calculateMiddleInterval(intervals)
+      return {
+        date,
+        smokedArr,
+        smoked,
+        planned: list.length,
+        weekDay: dayVocablurary[new Date(date).getDay()],
+        minutesArray,
+        intervals,
+        formatedInterval,
+        maxInterval,
+        minInterval,
+        middleDayInterval,
+      }
+    })
+)
+
 const checkedFields = computed(() => {
   if (!dayList.value) return []
   return dayList.value.filter((item) => item.isChecked)
@@ -80,6 +138,12 @@ const isDanger = computed(() => dayList.value.length >= settings.value.limit)
 const isInTarget = computed(() => dayList.value.length <= settings.value.target)
 
 const dayList = ref(getTodaysData(curDate.value))
+
+function calculateMiddleInterval(intervals) {
+  let total = intervals.reduce((acc, val) => acc + val, 0)
+  if (intervals.length === 0) return 'Н/Д'
+  return formatIntervalToTime(Math.floor(total / intervals.length))
+}
 
 function syncSlots() {
   const slots = settings.value.selectedSlots
@@ -144,7 +208,7 @@ function changeCheckBox() {
   saveData(dataKey)
 }
 
-const isDataInited = ref(localStorage.getItem('dataInited'))
+// const isDataInited = ref(localStorage.getItem('dataInited'))
 
 onMounted(() => {
   if (!data[curDate.value] || !dayList.value.length) setDayList()
@@ -152,7 +216,7 @@ onMounted(() => {
 </script>
 <template>
   <div>
-    <button class="button" @click="initOldData" v-if="!isDataInited">Init</button>
+    <!-- <button class="button" @click="initOldData" v-if="!isDataInited">Init</button> -->
     <SettingsFields v-model="settings" />
     <div v-if="settings.areSetingsInited">
       <Tabs :tabs="tabsArr" v-model="tab" />
@@ -166,9 +230,14 @@ onMounted(() => {
         @addCheckbox="addCheckbox"
         @changeCheckBox="changeCheckBox"
       />
-      <DaySearch v-else-if="tab === 'daysearch'" :data="data" @saveDay="savePrevData" />
+      <DaySearch
+        v-else-if="tab === 'daysearch'"
+        :data="data"
+        :smokedPerDay="smokedPerDay"
+        @saveDay="savePrevData"
+      />
 
-      <StatsData v-else-if="tab === 'stats'" :data="data" />
+      <StatsData v-else-if="tab === 'stats'" :smokedPerDay="smokedPerDay" />
     </div>
   </div>
 </template>

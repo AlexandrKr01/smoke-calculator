@@ -3,35 +3,17 @@ import { computed } from 'vue'
 import BarDiagram from './BarDiagram.vue'
 import StatsTable from './StatsTable.vue'
 
-const props = defineProps(['data'])
-
-const dayVocablurary = {
-  0: 'Нд.',
-  1: 'Пн.',
-  2: 'Вт.',
-  3: 'Ср.',
-  4: 'Чт.',
-  5: 'Пт.',
-  6: 'Сб.',
-}
-const smokedPerDay = computed(() =>
-  Object.entries(props.data).map(([date, list]) => ({
-    date,
-    smoked: list.filter((item) => item.isChecked).length,
-    planned: list.length,
-    weekDay: dayVocablurary[new Date(date).getDay()],
-  }))
-)
+const props = defineProps(['smokedPerDay'])
 
 const totalSmoked = computed(() => {
-  return smokedPerDay.value.reduce((acc, day) => {
+  return props.smokedPerDay.reduce((acc, day) => {
     acc += day.smoked
     return acc
   }, 0)
 })
 
 const lastWeek = computed(() => {
-  return smokedPerDay.value.slice(-7)
+  return props.smokedPerDay.slice(-7)
 })
 
 const lastWeekSmoked = computed(() => {
@@ -43,7 +25,7 @@ const lastWeekSmoked = computed(() => {
 
 const pastDays = computed(() => {
   let today = new Date().toLocaleDateString('sv-SE')
-  return smokedPerDay.value.filter((day) => day.date !== today)
+  return props.smokedPerDay.filter((day) => day.date !== today)
 })
 
 const maxSmoked = computed(() => {
@@ -55,8 +37,8 @@ const minSmoked = computed(() => {
 })
 
 const middleSmoked = computed(() => {
-  if (smokedPerDay.value.length === 0) return 0
-  return Number((totalSmoked.value / smokedPerDay.value.length).toFixed(2))
+  if (props.smokedPerDay.length === 0) return 0
+  return Number((totalSmoked.value / props.smokedPerDay.length).toFixed(2))
 })
 
 const scopeMiddles = computed(() => {
@@ -76,12 +58,44 @@ const weekSckopeMiddles = computed(() => convertDataToDisplay(scopeMiddles.value
 
 const totalSckopeMiddles = computed(() => convertDataToDisplay(scopeMiddles.value))
 
+const allTimeFormatedIntervals = computed(() => props.smokedPerDay.map((el) => el.formatedInterval).flat())
+
+const allTimeUniqueIntervals = computed(() =>
+  [...new Set(allTimeFormatedIntervals.value)].sort((a, b) =>
+    a.localeCompare(b)
+  )
+)
+const maxAllTimeInterval = computed(() => allTimeUniqueIntervals.value.at(-1))
+const minAllTimeInterval = computed(() => allTimeUniqueIntervals.value[0])
+
+const middleAllTimesIntervals = computed(() => {
+  return calculateMiddleInterval(props.smokedPerDay)
+})
+const middleWeekInterval = computed(() => {
+  return calculateMiddleInterval(lastWeek.value)
+})
+
+function calculateMiddleInterval(period) {
+  let intervals = period.map((el) => el.intervals).flat()
+  let total = intervals.reduce((acc, val) => acc+val, 0)
+  if(intervals.length === 0) return 0;
+  return formatIntervalToTime(Math.floor(total/intervals.length))
+}
+
+function formatIntervalToTime(interval) {
+  if (!isFinite(interval)) return 'Н/Д'
+  let hour = String(Math.floor(interval / 60)).padStart(2, '0')
+  let minute = String(interval % 60).padStart(2, '0')
+  return `${hour}:${minute}`
+}
+
 function convertDataToDisplay(data) {
   return data.map((item) => ({ smoked: Number(item.middle.toFixed(2)), date: item.date }))
 }
 </script>
 <template>
   <div class="container">
+    
     <table>
       <tbody>
         <tr>
@@ -108,6 +122,22 @@ function convertDataToDisplay(data) {
           <td>Мінімальний рекорд:</td>
           <td>{{ minSmoked }} шт.</td>
         </tr>
+        <tr>
+          <td>Максимальна витримка:</td>
+          <td>{{ maxAllTimeInterval }} год.</td>
+        </tr>
+        <tr>
+          <td>Мінімальна витримка:</td>
+          <td>{{ minAllTimeInterval }} год.</td>
+        </tr>
+        <tr>
+          <td>Середній інтервал:</td>
+          <td>{{middleAllTimesIntervals}} год.</td>
+        </tr>
+        <tr>
+          <td>Середній інтервал за 7 днів:</td>
+          <td>{{middleWeekInterval}} год.</td>
+        </tr>
       </tbody>
     </table>
 
@@ -115,8 +145,8 @@ function convertDataToDisplay(data) {
       <StatsTable :tableData="lastWeek" title="Останній тиждень" />
       <BarDiagram :barData="lastWeek" :maxData="maxSmoked" title="Останній тиждень - діаграма" />
       <BarDiagram :barData="weekSckopeMiddles" :maxData="9" title="Середнє за тиждень - діаграма" />
-      <StatsTable :tableData="smokedPerDay" title="Весь час" />
-      <BarDiagram :barData="smokedPerDay" :maxData="maxSmoked" title="Весь час - діаграма" />
+      <StatsTable :tableData="props.smokedPerDay" title="Весь час" />
+      <BarDiagram :barData="props.smokedPerDay" :maxData="maxSmoked" title="Весь час - діаграма" />
       <BarDiagram
         :barData="totalSckopeMiddles"
         :maxData="9"

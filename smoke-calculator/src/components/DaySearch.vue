@@ -1,19 +1,38 @@
 <script setup>
 import { defineProps, computed, ref, reactive, defineEmits } from 'vue'
-const props = defineProps(['data'])
+const props = defineProps(['data', 'smokedPerDay'])
 defineEmits(['saveDay'])
 
-const smokedPerDay = computed(() =>
-  Object.entries(props.data).map(([date, list]) => ({
-    date,
-    smoked: list.filter((item) => item.isChecked),
-    planned: list.length,
+// const smokedPerDay = computed(() =>
+//   Object.entries(props.data).map(([date, list]) => ({
+//     date,
+//     smoked: list
+//       .filter((item) => item.isChecked)
+//       .map((item, i) => {
+//         item.interval =
+//           i === 0
+//             ? '-'
+//             : props.smokedPerDay.find((item) => item.date === date).formatedInterval[i - 1]
+//         return item
+//       }),
+//     planned: list.length,
+//   }))
+// )
+
+const curDay = computed(
+  () => props.smokedPerDay.find((data) => data.date === pickerDate.value) || {}
+)
+
+const curData = computed(() =>
+  (curDay.value?.smokedArr ?? []).map((item, i) => ({
+    ...item,
+    interval: i === 0 ? '-' : curDay.value.formatedInterval[i - 1],
   }))
 )
 
-const curData = computed(
-  () => smokedPerDay.value.find((data) => pickerDate.value === data.date)?.smoked
-)
+// const curData = computed(
+//   () => smokedPerDay.value.find((data) => pickerDate.value === data.date)?.smoked
+// )
 
 const pickerDate = ref(new Date().toLocaleDateString('sv-SE'))
 const dateLimit = ref(new Date().toLocaleDateString('sv-SE'))
@@ -53,18 +72,39 @@ function removeSlot(time) {
         <tr v-for="sigaret in curData" :key="sigaret.time" class="row">
           <td>{{ sigaret.time }}</td>
           <td>{{ sigaret.isChecked ? 'Випалено' : 'Не випалено' }}</td>
+          <td>{{ sigaret.interval }}</td>
         </tr>
         <tr>
-          <td colspan="2" :class="{ unbordered: curData?.length === 0 || !curData }">
+          <td colspan="3" :class="{ unbordered: curData?.length === 0 || !curData }">
             Усього випалено:
             {{ curData?.length ?? 0 }}
             шт.
           </td>
         </tr>
+        <tr>
+          <td colspan="3" :class="{ unbordered: curData?.length === 0 || !curData }">
+            Максимільний інтервал дня:
+            {{ curDay.maxInterval || 'Н/Д' }}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="3" :class="{ unbordered: curData?.length === 0 || !curData }">
+            Мінімальний інтервал дня:
+            {{ curDay.minInterval || 'Н/Д' }}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="3" :class="{ unbordered: curData?.length === 0 || !curData }">
+            Середній інтервал дня:
+            {{ curDay.middleDayInterval || 'Н/Д' }}
+          </td>
+        </tr>
       </tbody>
     </table>
 
-    <button class="edit-opener button" @click="isDayEdit = true">Редагувати день</button>
+    <button class="edit-opener button" @click="isDayEdit = true" v-if="pickerDate < dateLimit">
+      Редагувати день
+    </button>
 
     <div class="data-editor" v-if="isDayEdit">
       <div class="editor-wrapper">
